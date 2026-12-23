@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+node_modules/
+*.log
+alertas_estado.json
+debug_*.png
+prints/*.png
+!prints/.gitkeep

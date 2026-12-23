@@ -1,0 +1,21 @@
+{
+  "name": "grafana-monitor-ae",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Monitoramento do Grafana da Ag\u00eancia Estado com alertas e checkpoints via WhatsApp.",
+  "main": "grafana_bot.cjs",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node grafana_bot.cjs",
+    "checkpoint": "node checkpoint_AE.cjs"
+  },
+  "dependencies": {
+    "date-holidays": "^3.26.5",
+    "dotenv": "^17.2.3",
+    "puppeteer": "^24.28.0",
+    "winston": "^3.19.0"
+  }
+}
