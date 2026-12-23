@@ -1,6 +1,6 @@
 # Zabbix Monitor AE
 
-Projeto independente do FMZap para os dois fluxos da Agência Estado: monitoramento contínuo de alertas P1/P2 e envio de checkpoint visual. Usa a API local do WhatsApp do FMZap; o serviço de WhatsApp continua precisando estar ativo na mesma máquina.
+Projeto independente do FMZap para os dois fluxos da Agência Estado: monitoramento contínuo de alertas High e Disaster e envio de checkpoint visual. Usa a API local do WhatsApp do FMZap; o serviço de WhatsApp continua precisando estar ativo na mesma máquina.
 
 ## Configuração
 
