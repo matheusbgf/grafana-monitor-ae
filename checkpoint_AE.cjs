@@ -39,10 +39,10 @@ function deveExecutarCheckpoint() {
 /**
  * Configurações específicas da AE
  */
-const AE_GRAFANA_URL = process.env.GRAFANA_AE_URL;
-const AE_GRAFANA_DASHBOARD_URL = process.env.GRAFANA_AE_DASHBOARD_URL;
-const AE_USERNAME = process.env.GRAFANA_AE_USER;
-const AE_PASSWORD = process.env.GRAFANA_AE_PASS;
+const AE_ZABBIX_URL = process.env.ZABBIX_AE_URL;
+const AE_ZABBIX_DASHBOARD_URL = process.env.ZABBIX_AE_DASHBOARD_URL;
+const AE_USERNAME = process.env.ZABBIX_AE_USER;
+const AE_PASSWORD = process.env.ZABBIX_AE_PASS;
 const AE_IMG_PATH = path.join(__dirname, 'prints', 'Checkpoint.png');
 const AE_CHAT_ID = process.env.WHATSAPP_GRUPO_AE;
 const API_TOKEN = process.env.API_TOKEN || '';
@@ -162,16 +162,16 @@ async function assertSessionByFetch(page, timeoutMs = 60000) {
 }
 
 /**
- * CHECKPOINT – ACESSAR THREAT HUNTER DO GRAFANA 4.12
+ * CHECKPOINT – ACESSAR THREAT HUNTER DO ZABBIX 4.12
  */
 async function checkAECheckpointAndSend() {
 
-  console.log('AE_URL:', AE_GRAFANA_URL);
+  console.log('AE_URL:', AE_ZABBIX_URL);
 
-  const initialBase = normalizeBaseUrl(AE_GRAFANA_URL);
+  const initialBase = normalizeBaseUrl(AE_ZABBIX_URL);
 
   if (!initialBase) {
-    console.error('❌ GRAFANA_AE_URL não definido no .env');
+    console.error('❌ ZABBIX_AE_URL não definido no .env');
     return;
   }
 
@@ -233,13 +233,13 @@ async function checkAECheckpointAndSend() {
 
     console.log('🟩 Acessando login...');
 
-    await page.goto(AE_GRAFANA_URL, {
+    await page.goto(AE_ZABBIX_URL, {
       waitUntil: 'networkidle2',
       timeout: 180000
     });
 
     await page.waitForSelector(
-      'input[name="user"], input[placeholder="Email or username"], input[type="text"]',
+      '#name, input[name="username"], input[name="user"], input[type="text"]',
       { timeout: 90000 }
     );
 
@@ -248,18 +248,18 @@ async function checkAECheckpointAndSend() {
       { timeout: 90000 }
     );
 
-    const loginInput = await page.$('input[name="user"], input[placeholder="Email or username"], input[type="text"]');
+    const loginInput = await page.$('#name, input[name="username"], input[name="user"], input[type="text"]');
     const passwordInput = await page.$('input[name="password"], input[placeholder="Password"], input[type="password"]');
 
     if (!loginInput || !passwordInput) {
-      throw new Error('Campos de login do Grafana não encontrados');
+      throw new Error('Campos de login do Zabbix não encontrados');
     }
 
     await loginInput.type(AE_USERNAME, { delay: 50 });
     await passwordInput.type(AE_PASSWORD, { delay: 50 });
 
     await Promise.all([ 
-      page.click('button[type="submit"]'),
+      page.click('#enter, button[type="submit"]'),
       page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 120000 })
     ]);
 
@@ -270,8 +270,8 @@ async function checkAECheckpointAndSend() {
     await waitForSpinnersGone(page, 300000).catch(() => {});
     await waitForDomStability(page, 180000, 2500).catch(() => {});
 
-    const targetUrl = process.env.GRAFANA_AE_DASHBOARD_URL || AE_GRAFANA_URL;
-    if (targetUrl !== AE_GRAFANA_URL) {
+    const targetUrl = process.env.ZABBIX_AE_DASHBOARD_URL || AE_ZABBIX_URL;
+    if (targetUrl !== AE_ZABBIX_URL) {
       console.log('🟩 Abrindo dashboard:', targetUrl);
       await page.goto(targetUrl, { waitUntil: 'networkidle2', timeout: 180000 });
       await wait(5000);
@@ -301,7 +301,7 @@ async function checkAECheckpointAndSend() {
 
     await enviarParaApiWhatsApp({
       groupId: AE_CHAT_ID,
-      message: 'Checkpoint - GRAFANA [AGÊNCIA ESTADO]\n\n⏱️ Período atual do monitoramento.\n\nEquipe BOC\nCore | Technologies',
+      message: 'Checkpoint - ZABBIX [AGÊNCIA ESTADO]\n\n⏱️ Período atual do monitoramento.\n\nEquipe BOC\nCore | Technologies',
       tipo: 1,
       imagePath: AE_IMG_PATH
     });

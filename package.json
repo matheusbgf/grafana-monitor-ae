@@ -1,15 +1,15 @@
 {
-  "name": "grafana-monitor-ae",
+  "name": "zabbix-monitor-ae",
   "version": "1.0.0",
   "private": true,
-  "description": "Monitoramento do Grafana da Ag\u00eancia Estado com alertas e checkpoints via WhatsApp.",
-  "main": "grafana_bot.cjs",
+  "description": "Monitoramento do Zabbix da Agência Estado com alertas e checkpoints via WhatsApp.",
+  "main": "zabbix_bot.cjs",
   "type": "commonjs",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "start": "node grafana_bot.cjs",
+    "start": "node zabbix_bot.cjs",
     "checkpoint": "node checkpoint_AE.cjs"
   },
   "dependencies": {

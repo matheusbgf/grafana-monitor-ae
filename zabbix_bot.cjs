@@ -28,7 +28,7 @@ const logger = winston.createLogger({
   ),
   transports: [
     new winston.transports.Console(),
-    new winston.transports.File({ filename: path.join(__dirname, 'grafana.log') })
+    new winston.transports.File({ filename: path.join(__dirname, 'zabbix.log') })
   ]
 });
 
@@ -37,10 +37,10 @@ const logger = winston.createLogger({
 // ======================
 
 const {
-  GRAFANA_AE_URL,
-  GRAFANA_AE_DASHBOARD_URL,
-  GRAFANA_AE_USER,
-  GRAFANA_AE_PASS,
+  ZABBIX_AE_URL,
+  ZABBIX_AE_DASHBOARD_URL,
+  ZABBIX_AE_USER,
+  ZABBIX_AE_PASS,
   WHATSAPP_GRUPO_AE,
   CHECK_INTERVAL,
   API_TOKEN,
@@ -52,10 +52,10 @@ const API_PORT = parseInt(API_PORT_WHATSAPP || 3241, 10);
 
 function validarConfig() {
   const obrigatorias = {
-    GRAFANA_AE_URL,
-    GRAFANA_AE_DASHBOARD_URL,
-    GRAFANA_AE_USER,
-    GRAFANA_AE_PASS,
+    ZABBIX_AE_URL,
+    ZABBIX_AE_DASHBOARD_URL,
+    ZABBIX_AE_USER,
+    ZABBIX_AE_PASS,
     WHATSAPP_GRUPO_AE,
     API_TOKEN
   };
@@ -236,13 +236,13 @@ function salvarEstado() {
 }
 
 // ======================
-// GRAFANA
+// ZABBIX
 // ======================
 
 let browser;
 let page;
 
-async function iniciarGrafana() {
+async function iniciarZabbix() {
   logger.info('Abrindo navegador...');
 
   browser = await puppeteer.launch({
@@ -252,9 +252,9 @@ async function iniciarGrafana() {
 
   page = await browser.newPage();
 
-  logger.info('Abrindo login do Grafana...');
+  logger.info('Abrindo login do Zabbix...');
 
-  const loginResponse = await page.goto(GRAFANA_AE_URL, {
+  const loginResponse = await page.goto(ZABBIX_AE_URL, {
     waitUntil: 'domcontentloaded',
     timeout: 120000
   });
@@ -266,12 +266,12 @@ async function iniciarGrafana() {
 
   if (loginStatus && loginStatus >= 500) {
     await page.screenshot({ path: path.join(__dirname, 'debug_login_http_error.png') });
-    throw new Error(`Grafana indisponivel no login. HTTP ${loginStatus}. Verifique VPN, proxy, nginx ou servico do Grafana.`);
+    throw new Error(`Zabbix indisponivel no login. HTTP ${loginStatus}. Verifique VPN, proxy, nginx ou servico do Zabbix.`);
   }
 
   if (loginStatus && loginStatus >= 400) {
     await page.screenshot({ path: path.join(__dirname, 'debug_login_http_error.png') });
-    throw new Error(`Falha ao abrir login do Grafana. HTTP ${loginStatus}. Verifique GRAFANA_AE_URL.`);
+    throw new Error(`Falha ao abrir login do Zabbix. HTTP ${loginStatus}. Verifique ZABBIX_AE_URL.`);
   }
 
   // ======================
@@ -280,24 +280,24 @@ async function iniciarGrafana() {
 
   try {
     // tenta selector padrao
-    await page.waitForSelector('input[name="user"]', {
+    await page.waitForSelector('#name', {
       timeout: 15000
     });
 
-    await page.type('input[name="user"]', GRAFANA_AE_USER, { delay: 50 });
-    await page.type('input[name="password"]', GRAFANA_AE_PASS, { delay: 50 });
+    await page.type('#name', ZABBIX_AE_USER, { delay: 50 });
+    await page.type('input[name="password"]', ZABBIX_AE_PASS, { delay: 50 });
 
   } catch (e) {
     logger.warn('Selector padrao falhou, tentando fallback...');
 
-    // fallback (Grafana moderno)
-    await page.waitForSelector('input[type="text"]', { timeout: 30000 });
+    // fallback (Zabbix moderno)
+    await page.waitForSelector('#name, input[name="username"], input[type="text"]', { timeout: 30000 });
 
     const inputs = await page.$$('input');
 
     if (inputs.length >= 2) {
-      await inputs[0].type(GRAFANA_AE_USER, { delay: 50 });
-      await inputs[1].type(GRAFANA_AE_PASS, { delay: 50 });
+      await inputs[0].type(ZABBIX_AE_USER, { delay: 50 });
+      await inputs[1].type(ZABBIX_AE_PASS, { delay: 50 });
     } else {
       throw new Error('Campos de login nao encontrados');
     }
@@ -312,7 +312,7 @@ async function iniciarGrafana() {
 
   logger.info('Login realizado');
 
-  const dashboardResponse = await page.goto(GRAFANA_AE_DASHBOARD_URL, {
+  const dashboardResponse = await page.goto(ZABBIX_AE_DASHBOARD_URL, {
     waitUntil: 'domcontentloaded',
     timeout: 120000
   });
@@ -321,12 +321,12 @@ async function iniciarGrafana() {
 
   if (dashboardStatus && dashboardStatus >= 500) {
     await page.screenshot({ path: path.join(__dirname, 'debug_dashboard_http_error.png') });
-    throw new Error(`Grafana indisponivel no dashboard. HTTP ${dashboardStatus}. Verifique VPN, proxy, nginx ou servico do Grafana.`);
+    throw new Error(`Zabbix indisponivel no dashboard. HTTP ${dashboardStatus}. Verifique VPN, proxy, nginx ou servico do Zabbix.`);
   }
 
   if (dashboardStatus && dashboardStatus >= 400) {
     await page.screenshot({ path: path.join(__dirname, 'debug_dashboard_http_error.png') });
-    throw new Error(`Falha ao abrir dashboard do Grafana. HTTP ${dashboardStatus}. Verifique GRAFANA_AE_DASHBOARD_URL.`);
+    throw new Error(`Falha ao abrir dashboard do Zabbix. HTTP ${dashboardStatus}. Verifique ZABBIX_AE_DASHBOARD_URL.`);
   }
 
   await sleep(10000);
@@ -347,22 +347,20 @@ async function coletarAlertas() {
   const alertas = await page.evaluate(() => {
     const resultado = [];
 
-    document.querySelectorAll('.rt-tbody .rt-tr-group').forEach(row => {
-      const cols = row.querySelectorAll('.rt-td');
-
-      if (cols.length < 3) return;
-
+    document.querySelectorAll('.list-table tbody tr').forEach(row => {
+      const cols = row.querySelectorAll('td');
+      if (cols.length < 6) return;
       resultado.push({
-        host: cols[0]?.innerText.trim(),
-        severity: cols[1]?.innerText.trim(),
-        problem: cols[2]?.innerText.trim()
+        severity: cols[2]?.innerText.trim(),
+        host: cols[4]?.innerText.trim(),
+        problem: cols[5]?.innerText.trim()
       });
     });
 
     return resultado;
   });
 
-  return alertas.filter(a => ['P1', 'P2'].includes(a.severity));
+  return alertas.filter(a => ['High', 'Disaster'].includes(a.severity));
 }
 
 // ======================
@@ -412,7 +410,7 @@ async function processarAlertas() {
       const tempoAtivo = agora - estado.firstSeenAt;
 
       if (!estado.notified && tempoAtivo >= TEMPO_MINIMO_ALERTA_MS) {
-        const mensagem = `🚨 *ALERTA DE MONITORAMENTO* - *GRAFANA [AGENCIA ESTADO]*\n\n*🖥️ Host:* ${alerta.host}\n*📋 Evento:* ${alerta.problem}\n*⚠️ Severidade:* ${alerta.severity}\n\n*Equipe BOC*\n*Core | Technologies*`;
+        const mensagem = `🚨 *ALERTA DE MONITORAMENTO* - *ZABBIX [AGÊNCIA ESTADO]*\n\n*🖥️ Host:* ${alerta.host}\n*📋 Evento:* ${alerta.problem}\n*⚠️ Severidade:* ${alerta.severity}\n\n*Equipe BOC*\n*Core | Technologies*`;
         logger.info(`Enviando alerta: ${chave}`);
 
         await enviarMensagemWhatsApp(mensagem);
@@ -459,7 +457,7 @@ async function iniciarMonitoramento() {
   try {
     validarConfig();
     carregarEstado();
-    await iniciarGrafana();
+    await iniciarZabbix();
     await processarAlertas();
 
     setInterval(
