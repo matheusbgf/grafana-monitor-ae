@@ -24,6 +24,14 @@ const API_PORT = Number.parseInt(
 );
 const IMAGE_PATH = path.join(__dirname, 'prints', 'Checkpoint.png');
 
+function insecureHttpOriginArgs(url) {
+  if (!url) return [];
+  const parsedUrl = new URL(url);
+  return parsedUrl.protocol === 'http:'
+    ? [`--unsafely-treat-insecure-origin-as-secure=${parsedUrl.origin}`]
+    : [];
+}
+
 function deveExecutarCheckpoint(agora = new Date()) {
   const fimDeSemana = [0, 6].includes(agora.getDay());
   const feriado = Boolean(hd.isHoliday(agora));
@@ -112,6 +120,7 @@ async function checkAECheckpointAndSend(existingPage = null) {
           '--disable-setuid-sandbox',
           '--ignore-certificate-errors',
           '--disable-features=HttpsFirstBalancedModeAutoEnable',
+          ...insecureHttpOriginArgs(ZABBIX_AE_URL),
         ],
       });
       page = await browser.newPage();

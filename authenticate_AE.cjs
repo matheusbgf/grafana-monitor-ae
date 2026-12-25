@@ -16,6 +16,14 @@ const profileDir = path.resolve(
   process.env.ZABBIX_AE_BROWSER_DATA_DIR || 'data/zabbix-profile'
 );
 
+function insecureHttpOriginArgs(url) {
+  if (!url) return [];
+  const parsedUrl = new URL(url);
+  return parsedUrl.protocol === 'http:'
+    ? [`--unsafely-treat-insecure-origin-as-secure=${parsedUrl.origin}`]
+    : [];
+}
+
 async function loginFormVisible(page) {
   return page.evaluate(() => {
     const visible = element => {
@@ -47,6 +55,7 @@ async function main() {
       '--disable-setuid-sandbox',
       '--ignore-certificate-errors',
       '--disable-features=HttpsFirstBalancedModeAutoEnable',
+      ...insecureHttpOriginArgs(loginUrl),
     ],
   });
   const terminal = readline.createInterface({ input: stdin, output: stdout });

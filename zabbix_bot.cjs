@@ -57,6 +57,14 @@ const ZABBIX_AE_BROWSER_DATA_DIR = path.resolve(
   process.env.ZABBIX_AE_BROWSER_DATA_DIR || 'data/zabbix-profile'
 );
 
+function insecureHttpOriginArgs(url) {
+  if (!url) return [];
+  const parsedUrl = new URL(url);
+  return parsedUrl.protocol === 'http:'
+    ? [`--unsafely-treat-insecure-origin-as-secure=${parsedUrl.origin}`]
+    : [];
+}
+
 function validarConfig() {
   const obrigatorias = {
     ZABBIX_AE_URL,
@@ -259,6 +267,7 @@ async function iniciarZabbix() {
       '--no-sandbox',
       '--disable-setuid-sandbox',
       '--disable-features=HttpsFirstBalancedModeAutoEnable',
+      ...insecureHttpOriginArgs(ZABBIX_AE_URL),
     ]
   });
 
