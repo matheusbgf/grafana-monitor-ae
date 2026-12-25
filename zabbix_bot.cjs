@@ -2,6 +2,7 @@ const puppeteer = require('puppeteer');
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
+const { spawn } = require('node:child_process');
 const dotenv = require('dotenv');
 const winston = require('winston');
 const Holidays = require('date-holidays');
@@ -453,11 +454,56 @@ async function processarAlertas() {
 // LOOP
 // ======================
 
+let ultimoCheckpointAgendado = null;
+
+function horasDeCheckpoint(agora) {
+  const fimDeSemana = [0, 6].includes(agora.getDay());
+  const feriado = Boolean(hd.isHoliday(agora));
+  return fimDeSemana || feriado ? [0, 12] : [0, 7, 19];
+}
+
+function verificarCheckpointAgendado() {
+  const agora = new Date();
+  const horasProgramadas = horasDeCheckpoint(agora);
+
+  // Run once during the first five minutes of each scheduled hour, including
+  // when the monitor starts shortly after the exact hour.
+  if (!horasProgramadas.includes(agora.getHours()) || agora.getMinutes() >= 5) {
+    return;
+  }
+
+  const slot = `${agora.getFullYear()}-${agora.getMonth() + 1}-${agora.getDate()}-${agora.getHours()}`;
+  if (slot === ultimoCheckpointAgendado) return;
+  ultimoCheckpointAgendado = slot;
+
+  logger.info('Iniciando checkpoint agendado do Zabbix AE.');
+  const checkpoint = spawn(
+    process.execPath,
+    [path.join(__dirname, 'checkpoint_AE.cjs')],
+    { cwd: __dirname, env: process.env, stdio: 'inherit' }
+  );
+
+  checkpoint.on('error', error => {
+    logger.error(`Falha ao iniciar checkpoint: ${error.message}`);
+  });
+  checkpoint.on('exit', (code, signal) => {
+    if (code === 0) {
+      logger.info('Processo de checkpoint agendado encerrado.');
+    } else {
+      logger.error(`Processo de checkpoint encerrou com code=${code} signal=${signal || 'none'}.`);
+    }
+  });
+}
+
 async function iniciarMonitoramento() {
   try {
     validarConfig();
     carregarEstado();
     await iniciarZabbix();
+
+    verificarCheckpointAgendado();
+    setInterval(verificarCheckpointAgendado, 30000);
+
     await processarAlertas();
 
     setInterval(

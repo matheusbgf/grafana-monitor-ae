@@ -59,7 +59,10 @@ if (!deveExecutarCheckpoint()) {
 console.log('🟩 Iniciando o checkpoint da AE...');
 checkAECheckpointAndSend()
   .then(() => console.log('🟩 Checkpoint concluído.'))
-  .catch(error => console.error('🔴 Erro na execução do checkpoint:', error));
+  .catch(error => {
+    console.error('🔴 Erro na execução do checkpoint:', error);
+    process.exitCode = 1;
+  });
 
 /**
  * Função auxiliar para aguardar um determinado tempo (em ms)

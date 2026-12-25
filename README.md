@@ -1,6 +1,6 @@
 # Zabbix Monitor AE
 
-Projeto independente do FMZap para os dois fluxos da Agência Estado: monitoramento contínuo de alertas High e Disaster e envio de checkpoint visual. Usa a API local do WhatsApp do FMZap; o serviço de WhatsApp continua precisando estar ativo na mesma máquina.
+Projeto independente do FMZap para os dois fluxos da Agência Estado: monitoramento contínuo de alertas High e Disaster e envio agendado de checkpoint visual. Usa a API local do WhatsApp do FMZap; o serviço de WhatsApp precisa estar ativo na mesma máquina.
 
 ## Configuração
 
@@ -10,7 +10,17 @@ O `.env` local foi separado da configuração do FMZap e está ignorado pelo Git
 
 ## Execução
 
-- `npm start`: mantém o monitor de alertas rodando. Em dias úteis, monitora entre 19h e 7h; nos fins de semana e feriados, durante todo o dia. Alertas de severidade High e Disaster aguardam cinco minutos antes do primeiro envio.
-- `npm run checkpoint`: dispara uma captura se estiver em um horário programado (dias úteis às 00h, 07h e 19h; fins de semana/feriados às 00h e 12h).
+- `npm start`: mantém o monitor de alertas rodando e dispara os checkpoints automaticamente. Em dias úteis, monitora alertas entre 19h e 7h e envia checkpoints às 00h, 07h e 19h. Nos fins de semana e feriados, monitora durante todo o dia e envia checkpoints às 00h e 12h. Alertas de severidade High e Disaster aguardam cinco minutos antes do primeiro envio.
+- `npm run checkpoint`: tenta disparar uma captura manual; só envia se estiver em um dos horários programados acima.
+
+No Windows, execute a partir da pasta do projeto:
+
+```powershell
+npm.cmd install
+npx.cmd puppeteer browsers install
+npm.cmd start
+```
+
+Os dois primeiros comandos são da instalação inicial ou quando as dependências mudarem. O último inicia o monitor de alertas e o agendamento automático dos checkpoints. Puppeteer usa uma versão compatível do Chrome; o comando `browsers install` garante o download caso o script de instalação do pacote tenha sido bloqueado.
 
 O checkpoint salva a imagem em `prints/Checkpoint.png`. Logs e estado do monitor também são locais e ignorados pelo Git.
