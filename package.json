@@ -10,6 +10,7 @@
   },
   "scripts": {
     "start": "node zabbix_bot.cjs",
+    "authenticate": "node authenticate_AE.cjs",
     "checkpoint": "node checkpoint_AE.cjs"
   },
   "dependencies": {

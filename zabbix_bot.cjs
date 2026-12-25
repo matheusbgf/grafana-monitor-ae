@@ -2,10 +2,14 @@ const puppeteer = require('puppeteer');
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
-const { spawn } = require('node:child_process');
 const dotenv = require('dotenv');
 const winston = require('winston');
 const Holidays = require('date-holidays');
+const {
+  checkAECheckpointAndSend,
+  deveExecutarCheckpoint,
+  sessaoZabbixExpirada,
+} = require('./checkpoint_AE.cjs');
 
 const envPath = path.resolve(__dirname, '.env');
 dotenv.config({ path: envPath });
@@ -40,8 +44,6 @@ const logger = winston.createLogger({
 const {
   ZABBIX_AE_URL,
   ZABBIX_AE_DASHBOARD_URL,
-  ZABBIX_AE_USER,
-  ZABBIX_AE_PASS,
   WHATSAPP_GRUPO_AE,
   CHECK_INTERVAL,
   API_TOKEN,
@@ -50,13 +52,15 @@ const {
 
 const TEMPO_MINIMO_ALERTA_MS = 5 * 60 * 1000;
 const API_PORT = parseInt(API_PORT_WHATSAPP || 3241, 10);
+const ZABBIX_AE_BROWSER_DATA_DIR = path.resolve(
+  __dirname,
+  process.env.ZABBIX_AE_BROWSER_DATA_DIR || 'data/zabbix-profile'
+);
 
 function validarConfig() {
   const obrigatorias = {
     ZABBIX_AE_URL,
     ZABBIX_AE_DASHBOARD_URL,
-    ZABBIX_AE_USER,
-    ZABBIX_AE_PASS,
     WHATSAPP_GRUPO_AE,
     API_TOKEN
   };
@@ -217,6 +221,7 @@ async function enviarMensagemWhatsApp(message) {
 const estadoFile = path.join(__dirname, 'alertas_estado.json');
 let alertasEstado = new Map();
 let processamentoEmAndamento = false;
+let checkpointEmAndamento = false;
 
 function carregarEstado() {
   if (!fs.existsSync(estadoFile)) return;
@@ -247,22 +252,23 @@ async function iniciarZabbix() {
   logger.info('Abrindo navegador...');
 
   browser = await puppeteer.launch({
-    headless: true,
+    headless: false,
+    userDataDir: ZABBIX_AE_BROWSER_DATA_DIR,
+    ignoreHTTPSErrors: true,
     args: ['--no-sandbox', '--disable-setuid-sandbox']
   });
 
   page = await browser.newPage();
 
-  logger.info('Abrindo login do Zabbix...');
+  logger.info('Abrindo dashboard do Zabbix com a sessão persistente...');
 
-  const loginResponse = await page.goto(ZABBIX_AE_URL, {
+  const loginResponse = await page.goto(ZABBIX_AE_DASHBOARD_URL, {
     waitUntil: 'domcontentloaded',
     timeout: 120000
   });
 
   const loginStatus = loginResponse?.status();
 
-  // DEBUG SCREENSHOT
   await page.screenshot({ path: path.join(__dirname, 'debug_login.png') });
 
   if (loginStatus && loginStatus >= 500) {
@@ -272,67 +278,16 @@ async function iniciarZabbix() {
 
   if (loginStatus && loginStatus >= 400) {
     await page.screenshot({ path: path.join(__dirname, 'debug_login_http_error.png') });
-    throw new Error(`Falha ao abrir login do Zabbix. HTTP ${loginStatus}. Verifique ZABBIX_AE_URL.`);
+    throw new Error(`Falha ao abrir dashboard do Zabbix. HTTP ${loginStatus}. Verifique ZABBIX_AE_DASHBOARD_URL.`);
   }
 
-  // ======================
-  // LOGIN ROBUSTO
-  // ======================
-
-  try {
-    // tenta selector padrao
-    await page.waitForSelector('#name', {
-      timeout: 15000
-    });
-
-    await page.type('#name', ZABBIX_AE_USER, { delay: 50 });
-    await page.type('input[name="password"]', ZABBIX_AE_PASS, { delay: 50 });
-
-  } catch (e) {
-    logger.warn('Selector padrao falhou, tentando fallback...');
-
-    // fallback (Zabbix moderno)
-    await page.waitForSelector('#name, input[name="username"], input[type="text"]', { timeout: 30000 });
-
-    const inputs = await page.$$('input');
-
-    if (inputs.length >= 2) {
-      await inputs[0].type(ZABBIX_AE_USER, { delay: 50 });
-      await inputs[1].type(ZABBIX_AE_PASS, { delay: 50 });
-    } else {
-      throw new Error('Campos de login nao encontrados');
-    }
+  await sleep(5000);
+  if (await sessaoZabbixExpirada(page)) {
+    throw new Error('Sessão Zabbix ausente ou expirada. Execute npm.cmd run authenticate e conclua o MFA.');
   }
 
-  logger.info('Enviando login...');
-
-  await Promise.all([
-    page.keyboard.press('Enter'),
-    page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 60000 })
-  ]);
-
-  logger.info('Login realizado');
-
-  const dashboardResponse = await page.goto(ZABBIX_AE_DASHBOARD_URL, {
-    waitUntil: 'domcontentloaded',
-    timeout: 120000
-  });
-
-  const dashboardStatus = dashboardResponse?.status();
-
-  if (dashboardStatus && dashboardStatus >= 500) {
-    await page.screenshot({ path: path.join(__dirname, 'debug_dashboard_http_error.png') });
-    throw new Error(`Zabbix indisponivel no dashboard. HTTP ${dashboardStatus}. Verifique VPN, proxy, nginx ou servico do Zabbix.`);
-  }
-
-  if (dashboardStatus && dashboardStatus >= 400) {
-    await page.screenshot({ path: path.join(__dirname, 'debug_dashboard_http_error.png') });
-    throw new Error(`Falha ao abrir dashboard do Zabbix. HTTP ${dashboardStatus}. Verifique ZABBIX_AE_DASHBOARD_URL.`);
-  }
-
-  await sleep(10000);
-
-  logger.info('Dashboard carregado');
+  await page.waitForSelector('.list-table', { timeout: 60000 });
+  logger.info('Dashboard Zabbix autenticado e pronto.');
 }
 
 // ======================
@@ -344,6 +299,10 @@ async function coletarAlertas() {
 
   await page.reload({ waitUntil: 'domcontentloaded' });
   await sleep(8000);
+
+  if (await sessaoZabbixExpirada(page)) {
+    throw new Error('Sessão Zabbix expirou. Execute npm.cmd run authenticate e conclua o MFA.');
+  }
 
   const alertas = await page.evaluate(() => {
     const resultado = [];
@@ -371,6 +330,11 @@ async function coletarAlertas() {
 async function processarAlertas() {
   if (!estaEmHorarioPermitido()) {
     logger.info('Fora da janela operacional do cliente AE.');
+    return;
+  }
+
+  if (checkpointEmAndamento) {
+    logger.info('Checkpoint em andamento; ciclo de alertas adiado.');
     return;
   }
 
@@ -456,43 +420,30 @@ async function processarAlertas() {
 
 let ultimoCheckpointAgendado = null;
 
-function horasDeCheckpoint(agora) {
-  const fimDeSemana = [0, 6].includes(agora.getDay());
-  const feriado = Boolean(hd.isHoliday(agora));
-  return fimDeSemana || feriado ? [0, 12] : [0, 7, 19];
-}
-
 function verificarCheckpointAgendado() {
   const agora = new Date();
-  const horasProgramadas = horasDeCheckpoint(agora);
 
   // Run once during the first five minutes of each scheduled hour, including
   // when the monitor starts shortly after the exact hour.
-  if (!horasProgramadas.includes(agora.getHours()) || agora.getMinutes() >= 5) {
+  if (!deveExecutarCheckpoint(agora) || agora.getMinutes() >= 5) {
     return;
   }
 
   const slot = `${agora.getFullYear()}-${agora.getMonth() + 1}-${agora.getDate()}-${agora.getHours()}`;
-  if (slot === ultimoCheckpointAgendado) return;
+  if (
+    slot === ultimoCheckpointAgendado ||
+    processamentoEmAndamento ||
+    checkpointEmAndamento
+  ) return;
+
   ultimoCheckpointAgendado = slot;
+  checkpointEmAndamento = true;
 
   logger.info('Iniciando checkpoint agendado do Zabbix AE.');
-  const checkpoint = spawn(
-    process.execPath,
-    [path.join(__dirname, 'checkpoint_AE.cjs')],
-    { cwd: __dirname, env: process.env, stdio: 'inherit' }
-  );
-
-  checkpoint.on('error', error => {
-    logger.error(`Falha ao iniciar checkpoint: ${error.message}`);
-  });
-  checkpoint.on('exit', (code, signal) => {
-    if (code === 0) {
-      logger.info('Processo de checkpoint agendado encerrado.');
-    } else {
-      logger.error(`Processo de checkpoint encerrou com code=${code} signal=${signal || 'none'}.`);
-    }
-  });
+  checkAECheckpointAndSend(page)
+    .then(() => logger.info('Checkpoint agendado do Zabbix AE concluído.'))
+    .catch(error => logger.error(`Falha no checkpoint agendado: ${error.message}`))
+    .finally(() => { checkpointEmAndamento = false; });
 }
 
 async function iniciarMonitoramento() {
@@ -513,6 +464,7 @@ async function iniciarMonitoramento() {
 
   } catch (err) {
     logger.error(`Falha inicial: ${err.message}`);
+    if (browser) await browser.close().catch(() => {});
   }
 }
 
