@@ -98,6 +98,18 @@ function criarChaveAlerta(alerta) {
   return `${alerta.host}|${alerta.problem}|${alerta.severity}`;
 }
 
+function normalizarSeveridade(severidade) {
+  const valor = String(severidade || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+
+  if (['high', 'alta'].includes(valor)) return 'High';
+  if (['disaster', 'desastre'].includes(valor)) return 'Disaster';
+  return null;
+}
+
 // Feriados municipais de SP
 const feriadosMunicipais = [
   '01-25' // Aniversário de São Paulo
@@ -317,7 +329,7 @@ async function coletarAlertas() {
     throw new Error('Sessão Zabbix expirou. Execute npm.cmd run authenticate e conclua o MFA.');
   }
 
-  const alertas = await page.evaluate(() => {
+  const linhas = await page.evaluate(() => {
     const resultado = [];
 
     document.querySelectorAll('.list-table tbody tr').forEach(row => {
@@ -333,7 +345,16 @@ async function coletarAlertas() {
     return resultado;
   });
 
-  return alertas.filter(a => ['High', 'Disaster'].includes(a.severity));
+  const severidades = [...new Set(linhas.map(alerta => alerta.severity).filter(Boolean))];
+  const alertas = linhas
+    .map(alerta => ({ ...alerta, severity: normalizarSeveridade(alerta.severity) }))
+    .filter(alerta => alerta.severity);
+
+  logger.info(
+    `Linhas de problema: ${linhas.length}; severidades lidas: ${severidades.join(', ') || 'nenhuma'}; alertas High/Disaster: ${alertas.length}.`
+  );
+
+  return alertas;
 }
 
 // ======================
