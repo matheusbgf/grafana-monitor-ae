@@ -255,7 +255,11 @@ async function iniciarZabbix() {
     headless: false,
     userDataDir: ZABBIX_AE_BROWSER_DATA_DIR,
     ignoreHTTPSErrors: true,
-    args: ['--no-sandbox', '--disable-setuid-sandbox']
+    args: [
+      '--no-sandbox',
+      '--disable-setuid-sandbox',
+      '--disable-features=HttpsFirstBalancedModeAutoEnable',
+    ]
   });
 
   page = await browser.newPage();

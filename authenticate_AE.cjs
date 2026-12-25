@@ -42,7 +42,12 @@ async function main() {
     headless: false,
     userDataDir: profileDir,
     ignoreHTTPSErrors: true,
-    args: ['--no-sandbox', '--disable-setuid-sandbox', '--ignore-certificate-errors'],
+    args: [
+      '--no-sandbox',
+      '--disable-setuid-sandbox',
+      '--ignore-certificate-errors',
+      '--disable-features=HttpsFirstBalancedModeAutoEnable',
+    ],
   });
   const terminal = readline.createInterface({ input: stdin, output: stdout });
 

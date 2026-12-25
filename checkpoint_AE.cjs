@@ -107,7 +107,12 @@ async function checkAECheckpointAndSend(existingPage = null) {
         headless: false,
         userDataDir: ZABBIX_AE_BROWSER_DATA_DIR,
         ignoreHTTPSErrors: true,
-        args: ['--no-sandbox', '--disable-setuid-sandbox', '--ignore-certificate-errors'],
+        args: [
+          '--no-sandbox',
+          '--disable-setuid-sandbox',
+          '--ignore-certificate-errors',
+          '--disable-features=HttpsFirstBalancedModeAutoEnable',
+        ],
       });
       page = await browser.newPage();
     }
