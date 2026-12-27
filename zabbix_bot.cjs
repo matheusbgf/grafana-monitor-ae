@@ -107,6 +107,7 @@ function normalizarSeveridade(severidade) {
 
   if (['high', 'alta'].includes(valor)) return 'High';
   if (['disaster', 'desastre'].includes(valor)) return 'Disaster';
+  if (/^p\s*[-:]?\s*3$/.test(valor)) return 'P3';
   return null;
 }
 
@@ -338,23 +339,49 @@ async function coletarAlertas() {
       resultado.push({
         severity: cols[2]?.innerText.trim(),
         host: cols[4]?.innerText.trim(),
-        problem: cols[5]?.innerText.trim()
+        problem: cols[5]?.innerText.trim(),
+        contexto: row.innerText.trim(),
       });
     });
 
     return resultado;
   });
 
-  const severidades = [...new Set(linhas.map(alerta => alerta.severity).filter(Boolean))];
-  const alertas = linhas
-    .map(alerta => ({ ...alerta, severity: normalizarSeveridade(alerta.severity) }))
-    .filter(alerta => alerta.severity);
+  const avaliados = linhas
+    .map(alerta => {
+      const severidadeOriginal = String(alerta.severity || '').trim();
+      const severidade = normalizarSeveridade(severidadeOriginal);
+      const contexto = `${alerta.contexto} ${alerta.host} ${alerta.problem}`
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+      const ehP3 = severidade === 'P3' || /\bp\s*[-:]?\s*3\b/i.test(contexto);
+      const ehPreProd = /\bpre[\s_-]?(?:prod(?:uction)?|producao)\b/i.test(contexto);
 
-  logger.info(
-    `Linhas de problema: ${linhas.length}; severidades lidas: ${severidades.join(', ') || 'nenhuma'}; alertas High/Disaster: ${alertas.length}.`
-  );
+      return {
+        ...alerta,
+        severity: severidade || severidadeOriginal || (ehP3 ? 'P3' : 'Não informada'),
+        deveEnviar:
+          ['High', 'Disaster'].includes(severidade) || ehP3 || ehPreProd,
+      };
+    });
 
-  return alertas;
+  if (avaliados.length === 0) {
+    logger.info('Nenhuma linha de alerta foi lida na tabela do Zabbix.');
+  } else {
+    const detalhes = avaliados.map(alerta => {
+      const situacao = alerta.deveEnviar ? 'ENVIAR' : 'IGNORAR';
+      const severidade = alerta.severity || 'Sem severidade';
+      const host = String(alerta.host || 'Sem host').replace(/\s+/g, ' ').trim();
+      const problema = String(alerta.problem || 'Sem evento').replace(/\s+/g, ' ').trim();
+      return `- [${situacao}] ${severidade} | ${host} | ${problema}`;
+    });
+    logger.info(`Alertas lidos do Zabbix:\n${detalhes.join('\n')}`);
+  }
+
+  return avaliados
+    .filter(alerta => alerta.deveEnviar)
+    .map(({ contexto, deveEnviar, ...alerta }) => alerta);
 }
 
 // ======================

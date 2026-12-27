@@ -1,6 +1,6 @@
 # Zabbix Monitor AE
 
-Projeto independente do FMZap para os dois fluxos da Agência Estado: monitoramento contínuo de alertas High e Disaster e envio agendado de checkpoint visual. Usa a API local do WhatsApp do FMZap; o serviço de WhatsApp precisa estar ativo na mesma máquina.
+Projeto independente do FMZap para os dois fluxos da Agência Estado: monitoramento de alertas High, Disaster e P3, além de alertas identificados como pre-prod, e envio agendado de checkpoint visual. Usa a API local do WhatsApp do FMZap; o serviço de WhatsApp precisa estar ativo na mesma máquina.
 
 ## Configuração
 
@@ -10,7 +10,7 @@ O login e o MFA são concluídos manualmente pelo comando `authenticate`. A sess
 
 ## Execução
 
-- `npm start`: mantém o monitor de alertas rodando e dispara os checkpoints automaticamente. Em dias úteis, monitora alertas entre 19h e 7h e envia checkpoints às 00h, 07h e 19h. Nos fins de semana e feriados, monitora durante todo o dia e envia checkpoints às 00h e 12h. Alertas de severidade High e Disaster aguardam cinco minutos antes do primeiro envio.
+- `npm start`: mantém o monitor de alertas rodando e dispara os checkpoints automaticamente. Em dias úteis, monitora alertas entre 19h e 7h e envia checkpoints às 00h, 07h e 19h. Nos fins de semana e feriados, monitora durante todo o dia e envia checkpoints às 00h e 12h. Alertas High, Disaster, P3 ou identificados como pre-prod aguardam cinco minutos antes do primeiro envio.
 - `npm run authenticate`: abre o Zabbix em uma janela visível para login e MFA. Pare `npm start` antes de autenticar para liberar o perfil do navegador.
 - `npm run checkpoint`: tenta disparar uma captura manual; só envia se estiver em um dos horários programados acima.
 
