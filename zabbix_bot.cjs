@@ -330,22 +330,60 @@ async function coletarAlertas() {
     throw new Error('Sessão Zabbix expirou. Execute npm.cmd run authenticate e conclua o MFA.');
   }
 
-  const linhas = await page.evaluate(() => {
-    const resultado = [];
+  const tabela = await page.evaluate(() => {
+    const tabela = document.querySelector('.list-table');
+    if (!tabela) return { headers: [], indices: {}, linhas: [] };
 
-    document.querySelectorAll('.list-table tbody tr').forEach(row => {
-      const cols = row.querySelectorAll('td');
-      if (cols.length < 6) return;
-      resultado.push({
-        severity: cols[2]?.innerText.trim(),
-        host: cols[4]?.innerText.trim(),
-        problem: cols[5]?.innerText.trim(),
+    const normalizar = texto => String(texto || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim()
+      .toLowerCase();
+    const headers = [...tabela.querySelectorAll('thead th, [role="columnheader"]')]
+      .map(celula => normalizar(celula.innerText || celula.getAttribute('aria-label') || celula.title));
+    const localizarColuna = aliases => {
+      const exata = headers.findIndex(header => aliases.includes(header));
+      return exata >= 0
+        ? exata
+        : headers.findIndex(header => aliases.some(alias => header.includes(alias)));
+    };
+    const indices = {
+      severity: localizarColuna(['severity', 'severidade', 'gravidade', 'priority', 'prioridade']),
+      host: localizarColuna(['host', 'hosts']),
+      problem: localizarColuna(['problem', 'problema', 'event', 'evento']),
+    };
+    const linhas = [...tabela.querySelectorAll('tbody tr')].map(row => {
+      const celulas = [...row.querySelectorAll('td')].map(celula => celula.innerText.trim());
+      return {
+        severity: indices.severity >= 0 ? celulas[indices.severity] || '' : '',
+        host: indices.host >= 0 ? celulas[indices.host] || '' : '',
+        problem: indices.problem >= 0 ? celulas[indices.problem] || '' : '',
         contexto: row.innerText.trim(),
-      });
+        celulas,
+      };
     });
 
-    return resultado;
+    return { headers, indices, linhas };
   });
+
+  const { headers, indices, linhas } = tabela;
+  if (Object.keys(indices).length === 0) {
+    logger.warn('Não encontrei a tabela de problemas do Zabbix com a classe .list-table.');
+    return [];
+  }
+
+  const colunasAusentes = Object.entries(indices)
+    .filter(([, indice]) => indice < 0)
+    .map(([nome]) => nome);
+  if (colunasAusentes.length > 0) {
+    const primeiraLinha = linhas[0]?.celulas.join(' | ') || 'nenhuma linha';
+    logger.warn(
+      `Não identifiquei as colunas ${colunasAusentes.join(', ')}. Cabeçalhos lidos: ${headers.join(' | ') || 'nenhum'}. Primeira linha: ${primeiraLinha}.`
+    );
+    return [];
+  }
+
+  for (const linha of linhas) delete linha.celulas;
 
   const avaliados = linhas
     .map(alerta => {
