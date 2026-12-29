@@ -4,10 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const puppeteer = require('puppeteer');
-const dotenv = require('dotenv');
 const Holidays = require('date-holidays');
-
-dotenv.config({ path: path.resolve(__dirname, '.env') });
 
 const hd = new Holidays('BR', 'SP');
 const ZABBIX_AE_URL = process.env.ZABBIX_AE_URL || '';

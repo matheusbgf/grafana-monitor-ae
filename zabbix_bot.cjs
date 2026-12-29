@@ -1,18 +1,35 @@
-const puppeteer = require('puppeteer');
-const fs = require('fs');
-const path = require('path');
-const http = require('http');
+'use strict';
+
+const path = require('node:path');
 const dotenv = require('dotenv');
+
+// ======================
+// CONFIGURAÇÃO DO AMBIENTE
+// ======================
+
+const envPath = path.resolve(__dirname, '.env');
+
+const resultadoEnv = dotenv.config({ path: envPath });
+
+if (resultadoEnv.error) {
+  throw new Error(`Falha ao carregar .env: ${resultadoEnv.error.message}`);
+}
+
+// ======================
+// DEPENDÊNCIAS
+// ======================
+
+const puppeteer = require('puppeteer');
+const fs = require('node:fs');
+const http = require('node:http');
 const winston = require('winston');
 const Holidays = require('date-holidays');
+
 const {
   checkAECheckpointAndSend,
   deveExecutarCheckpoint,
   sessaoZabbixExpirada,
 } = require('./checkpoint_AE.cjs');
-
-const envPath = path.resolve(__dirname, '.env');
-dotenv.config({ path: envPath });
 
 const hd = new Holidays('BR', 'SP');
 
