@@ -294,6 +294,7 @@ async function iniciarZabbix() {
   logger.info('Abrindo navegador...');
 
   browser = await puppeteer.launch({
+    executablePath: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
     headless: false,
     userDataDir: ZABBIX_AE_BROWSER_DATA_DIR,
     ignoreHTTPSErrors: true,
