@@ -546,7 +546,7 @@ async function processarAlertas() {
       const tempoAtivo = agora - estado.firstSeenAt;
 
       if (!estado.notified && tempoAtivo >= TEMPO_MINIMO_ALERTA_MS) {
-        const mensagem = `🚨 *ALERTA DE MONITORAMENTO* - *ZABBIX [AGÊNCIA ESTADO]*\n\n*🖥️ Host:* ${alerta.host}\n*📋 Evento:* ${alerta.problem}\n*⚠️ Severidade:* ${alerta.severity}\n\n*Equipe BOC*\n*Core | Technologies*`;
+        const mensagem = `🚨 *ALERTA DE MONITORAMENTO* - *ZABBIX [AGÊNCIA ESTADO]*\n\n*Host:* ${alerta.host}\n*Evento:* ${alerta.problem}\n*Severidade:* ${alerta.severity}\n\n*Equipe BOC*\n*Core | Technologies*`;
         logger.info(`Enviando alerta: ${chave}`);
 
         await enviarMensagemWhatsApp(mensagem);
